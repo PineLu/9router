@@ -39,7 +39,7 @@ upstream  git@github.com:decolua/9router.git     # 上游官方
 
 | 分支 | 用途 |
 |---|---|
-| `master` | 跟踪上游，保持干净（2026-11-15 同步目标 `1855aa44` / v0.5.119；根应用版本与 CLI 版本独立） |
+| `master` | 跟踪上游，保持干净（2026-12-02 同步目标 `5ae63d22` / v0.5.123；根应用版本与 CLI 版本独立） |
 | `feat/combo-health-fallback` | 开发分支，所有魔改都在这里（领先提交数用 `git rev-list --count master..feat/combo-health-fallback` 动态查询） |
 
 > ⚠️ **开发分支不合并回 master**（自用分支，见 §6 说明）。
@@ -424,6 +424,15 @@ cd ~/tujia_workspace/9router
 - **生产 DB 复核**：`journal_mode=delete`、`synchronous=2 (FULL)`、`mmap_size=0`、`quick_check=ok`、`integrity_check=ok`，无 WAL/SHM 文件。与备份逐表计数 **11/11 完全一致**：`_meta=4`、`apiKeys=3`、`combos=3`、`kv=36`、`providerConnections=14`、`providerNodes=3`、`proxyPools=1`、`requestDetails=1000`、`settings=1`、`usageDaily=41`、`usageHistory=19919`。
 - **上线构建手机回归**：使用正式 `.next/standalone` 构建，在**独立端口 20129 和临时 DB（不是生产授权态）**运行 `tests/smoke/mobile-layout.cjs`，6 种视口（320/360/390/430/768/1280）× 5 页面共 **30/30 PASS**；移动导航、路由跳转、请求详情 Drawer 和弹窗均 PASS。线上实际 `/_next/static/chunks/5497-f3c76182ddd38994.js` 包含 `Quick navigation`，经生产 HTTP 200，确认新的手机端 Client JS 已由线上提供。未执行真实付费模型请求。
 - **限制与后续**：这证明生产版本含手机 UI 与同一构建产物的 Chrome 浏览器视口行为，**不等于已在真实 Android 手机 / iOS Safari 上登录交互验收**；Safari 安全区、软键盘、特殊长模型名等可按实际使用反馈继续微调。保留回滚备份直到真机验收稳定。
+
+### 4.1.17 2026-12-02 v0.5.123 上游同步与隔离验收
+
+- 上游：`5ae63d22847e07042e235b40e1d926b65e509013` / v0.5.123；较 v0.5.119 新增 35 commits，152 files。融合提交 `6a006e95`，双父为 fork `f6c6ccd6` 与 upstream `5ae63d22`。
+- 独立 worktree / `sync-upstream-1202-v0.5.123`；仅 `CHANGELOG.md` 与 `open-sse/handlers/chatCore.js` 发生文本冲突。保留 fork 移动 UI 记录、`comboName` 与 `providerOverrides` 参数语义；上游其他改动正常合并。SQLite DELETE/FULL/mmap=0、Combo cooling、TLS fail-closed、Netlify 禁用、请求明细归因与移动端定制均保留。
+- 定向回归：20 files / 289 tests PASS。全量 unit 同环境、相同 lockfile 依赖、独立 DATA_DIR 对照：融合分支 4392 passed / 41 failed / 27 pending / 1 TODO；纯上游 4331 passed / 42 failed / 27 pending / 1 TODO。按文件及完整用例名比较 NEW REGRESSIONS=0，FIXED=1，无新增失败文件。单测环境 Node v25.8.1 / Vitest v4.1.12；未宣称全量零失败。
+- 构建：按 launchd PATH 使用 Node v22.22.3 / npm 10.9.8 / Next.js 16.4.6，独立临时 DATA_DIR 下 `npm run build` exit 0；BUILD_ID `b_fjJkuK2-r7Hy3es5O9i`，根应用、CLI、standalone 版本均 0.5.123，未运行 CLI pack。
+- 隔离 smoke：独立 HOME、DATA_DIR 和 127.0.0.1:20129，health OK，version currentVersion=0.5.123 / latestVersion=null / hasUpdate=false，models=979，匿名 dashboard=307。SQLite journal_mode=delete、synchronous=2、mmap_size=0、quick_check=ok、integrity_check=ok；backupSchemaVersion=3、appVersion=0.5.123，两张明细表均含 comboName/requestedModel，无 WAL/SHM。Chrome mobile smoke 30/30 页面及导航、Drawer、Modal PASS；临时服务已停止。`bash -n 9r-deploy.sh`、diff check PASS。
+- 本轮为源码同步与集成验收，不是生产上线；未重启 launchd、未覆盖生产构建、未修改生产数据库、未执行付费模型请求。正式发布需另行备份、构建、部署及生产验收。
 
 ### 4.2 高频冲突文件预判
 
