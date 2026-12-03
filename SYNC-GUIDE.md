@@ -434,6 +434,15 @@ cd ~/tujia_workspace/9router
 - 隔离 smoke：独立 HOME、DATA_DIR 和 127.0.0.1:20129，health OK，version currentVersion=0.5.123 / latestVersion=null / hasUpdate=false，models=979，匿名 dashboard=307。SQLite journal_mode=delete、synchronous=2、mmap_size=0、quick_check=ok、integrity_check=ok；backupSchemaVersion=3、appVersion=0.5.123，两张明细表均含 comboName/requestedModel，无 WAL/SHM。Chrome mobile smoke 30/30 页面及导航、Drawer、Modal PASS；临时服务已停止。`bash -n 9r-deploy.sh`、diff check PASS。
 - 本轮为源码同步与集成验收，不是生产上线；未重启 launchd、未覆盖生产构建、未修改生产数据库、未执行付费模型请求。正式发布需另行备份、构建、部署及生产验收。
 
+### 4.1.18 2026-12-03 v0.5.123 正式部署与生产验收
+
+- **发布源码**：`feat/combo-health-fallback @ 765e9411d7a5c321fb9893d42b12561e47216de8`，包含融合提交 `6a006e95`；发布前工作区 clean，HEAD 与 origin 一致。线上旧 app 0.5.116，旧 BUILD_ID `1QF3fOnQeagxWmE43aVcF`，旧 PID 1297。
+- **私有回滚备份**：`~/.9router-upgrade-backups/pre-v05123-20261203-1012/`（目录 700，DB 600，约 1.4G），保存在线 SQLite `.backup`、旧 `.next`、旧 `node_modules`、旧 lockfile、launchd plist、必要认证标识、发布 SHA、前后 BUILD_ID 及 11 张表的计数。备份库 DELETE、quick_check/integrity_check 均 ok；不上传、不提前删除。回滚优先恢复旧构建及匹配依赖，不默认覆盖仍可能有新写入的生产 DB。
+- **部署方式**：复用 §4.1.17 同一发布提交的已验收构建与依赖（Node 22.22.3 / npm 10.9.8 / Next 16.4.6），核验 HEAD、BUILD_ID、standalone version、lockfile 后旁路准备，再替换正式目录构建与依赖；保留旧目录而非在运行中的 `.next` 内重新构建。新 BUILD_ID `b_fjJkuK2-r7Hy3es5O9i`，app/standalone 0.5.123。执行 `./9r-deploy.sh --skip-build` exit 0，launchd 新 PID 57376。
+- **生产接口验收**：health ok、version currentVersion=0.5.123 / latestVersion=null / hasUpdate=false，`/v1/models` 返回 651 个模型，匿名 dashboard 307；new-api 容器经 `host.containers.internal:20128` 访问 PASS，近 100 行日志 malformed=0。
+- **数据库对账**：journal_mode=delete、synchronous=2(FULL)、mmap_size=0、quick_check=ok、integrity_check=ok，appVersion=0.5.123、backupSchemaVersion=3，两张明细表的 comboName/requestedModel 字段均存在，无 WAL/SHM；11/11 表计数完全一致：`_meta=4, apiKeys=3, combos=3, kv=35, providerConnections=14, providerNodes=3, proxyPools=1, requestDetails=1000, settings=1, usageDaily=48, usageHistory=20094`。
+- **结论**：v0.5.123 已正式上线，生产验收通过。复用已通过隔离 smoke 的构建，未在生产环境重新跑全量单测、未调用付费模型或执行所有 Provider 的端到端测试；未清理回滚备份及验收 worktree。
+
 ### 4.2 高频冲突文件预判
 
 以下文件是本 fork 改动最集中的地方，上游若动同区域必然冲突：
