@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUsageGroups, USAGE_VALUE_COLUMNS } from "@/shared/utils/usageGrouping.js";
+import { buildUsageGroups, USAGE_VALUE_COLUMNS, fmtRate, summaryRate } from "@/shared/utils/usageGrouping.js";
 
 const groupOrder = (groups) => groups.map(({ groupKey }) => groupKey);
 
@@ -26,6 +26,31 @@ describe.each(groupingColumns)("Usage grouped by %s", (column) => {
 });
 
 describe("Usage table sort fields", () => {
+  it("renders model and account health from real counts instead of undefined helpers", () => {
+    for (const groupBy of ["rawModel", "accountName"]) {
+      const data = {
+        a: { [groupBy]: "shared", healthSuccess: 9, healthFailed: 1 },
+        b: { [groupBy]: "shared", healthSuccess: 1, healthFailed: 9 },
+        c: { [groupBy]: "empty", healthSuccess: 0, healthFailed: 0 },
+      };
+      const groups = buildUsageGroups(data, {}, "healthRate", "desc", groupBy);
+      const shared = groups.find(({ groupKey }) => groupKey === "shared");
+      const empty = groups.find(({ groupKey }) => groupKey === "empty");
+      expect(shared.summary).toMatchObject({ healthSuccess: 10, healthFailed: 10, healthRate: 0.5 });
+      expect(fmtRate(summaryRate(shared.summary))).toBe("50.0%");
+      expect(shared.items.map((row) => fmtRate(row.healthRate))).toEqual(["90.0%", "10.0%"]);
+      expect(fmtRate(summaryRate(empty.summary))).toBe("—");
+    }
+  });
+
+  it("sorts grouped health by weighted success rate", () => {
+    const groups = buildUsageGroups({
+      a: { rawModel: "low", healthSuccess: 1, healthFailed: 9 },
+      b: { rawModel: "high", healthSuccess: 9, healthFailed: 1 },
+    }, {}, "healthRate", "desc", "rawModel");
+    expect(groupOrder(groups)).toEqual(["high", "low"]);
+  });
+
   it("wires Costs view input and output headers to cost fields", () => {
     expect(USAGE_VALUE_COLUMNS.costs.map(({ field }) => field))
       .toEqual(["inputCost", "cachedCost", "outputCost", "cost"]);

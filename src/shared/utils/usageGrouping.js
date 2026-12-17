@@ -13,6 +13,17 @@ export const USAGE_VALUE_COLUMNS = {
   ],
 };
 
+/** Format a fraction as a percentage; missing health samples display as a dash. */
+export function fmtRate(rate) {
+  return Number.isFinite(rate) && rate >= 0 ? `${(rate * 100).toFixed(1)}%` : "—";
+}
+
+/** Compute health from counts rather than averaging individual rates. */
+export function summaryRate({ healthSuccess = 0, healthFailed = 0 } = {}) {
+  const total = healthSuccess + healthFailed;
+  return total > 0 ? healthSuccess / total : -1;
+}
+
 export function sortData(dataMap, pendingMap = {}, sortBy, sortOrder) {
   return Object.entries(dataMap || {})
     .map(([key, data]) => {
@@ -27,7 +38,10 @@ export function sortData(dataMap, pendingMap = {}, sortBy, sortOrder) {
       const inputCost = totalTokens > 0 ? nonCachedInput * (totalCost / totalTokens) : 0;
       const cachedCost = totalTokens > 0 ? cachedTokens * (totalCost / totalTokens) : 0;
       const outputCost = totalTokens > 0 ? (data.completionTokens || 0) * (totalCost / totalTokens) : 0;
-      return { ...data, key, totalTokens, totalCost, inputCost, cachedCost, outputCost, pending: pendingMap[key] || 0 };
+      const healthSuccess = data.healthSuccess || 0;
+      const healthFailed = data.healthFailed || 0;
+      return { ...data, key, totalTokens, totalCost, inputCost, cachedCost, outputCost,
+        healthRate: summaryRate({ healthSuccess, healthFailed }), pending: pendingMap[key] || 0 };
     })
     .sort((a, b) => {
       let valA = a[sortBy];
@@ -58,7 +72,7 @@ export function groupDataByKey(data, keyField) {
     if (!groups[gk]) {
       groups[gk] = {
         groupKey: gk,
-        summary: { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, totalTokens: 0, cost: 0, inputCost: 0, cachedCost: 0, outputCost: 0, lastUsed: null, pending: 0 },
+        summary: { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, totalTokens: 0, cost: 0, inputCost: 0, cachedCost: 0, outputCost: 0, healthSuccess: 0, healthFailed: 0, healthRate: -1, lastUsed: null, pending: 0 },
         items: [],
       };
     }
@@ -73,6 +87,9 @@ export function groupDataByKey(data, keyField) {
     s.cachedCost += item.cachedCost || 0;
     s.outputCost += item.outputCost || 0;
     s.pending += item.pending || 0;
+    s.healthSuccess += item.healthSuccess || 0;
+    s.healthFailed += item.healthFailed || 0;
+    s.healthRate = summaryRate(s);
     if (item.lastUsed && (!s.lastUsed || new Date(item.lastUsed) > new Date(s.lastUsed))) {
       s.lastUsed = item.lastUsed;
     }

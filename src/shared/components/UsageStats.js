@@ -15,7 +15,7 @@ import Card from "./Card";
 import { Skeleton } from "./Loading";
 import OverviewCardsBase from "@/app/(dashboard)/dashboard/usage/components/OverviewCards";
 import UsageTableBase, { fmt, fmtTime } from "@/app/(dashboard)/dashboard/usage/components/UsageTable";
-import { buildUsageGroups } from "@/shared/utils/usageGrouping";
+import { buildUsageGroups, fmtRate, summaryRate } from "@/shared/utils/usageGrouping";
 import dynamic from "next/dynamic";
 const TOPOLOGY_SKELETON_NODES = [
   { left: "24%", top: "24%" },
