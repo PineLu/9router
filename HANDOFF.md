@@ -1,6 +1,6 @@
 # HANDOFF — 9Router 宿主机部署 + Combo 降级策略优化
 
-> 最后更新：2026-12-17（上游 v0.6.3 已完成隔离融合与验证，准备合入正式分支；尚未生产部署）
+> 最后更新：2026-12-17（上游 v0.6.3 已合入 `feat/combo-health-fallback` 并 push；尚未生产部署）
 > 仓库：`https://github.com/PineLu/9router.git`（fork 自 decolua/9router）
 > 本地源码：`/Users/qitmac001720/tujia_workspace/9router`（分支 `feat/combo-health-fallback`）
 > 交接人：松林 ↔ AI 助手
@@ -12,7 +12,7 @@
 - **上游同步**：已在隔离 worktree 将 upstream `v0.6.3`（`44e0aa4f`）合入 Fork；融合提交 `29c85de3`，保留 Combo 失败记忆、SQLite DELETE/FULL/mmap=0、请求明细归因与安全保护、TLS / Netlify Relay / Tailscale 定制。
 - **验证**：Node 22.22.3 / npm 10.9.8 下 Next.js 16.5.2 构建通过；移动端 6 种视口 × 5 页面 30/30 通过；全量 unit 与纯上游对照新增失败 0、修复 1。
 - **页面策略**：以 v0.6.3 上游 Dashboard 为主，只保留必要的移动端 visual viewport / 软键盘 / 触控尺寸适配，不再维护第二套页面视觉体系。
-- **生产边界**：当前生产仍为 v0.5.123，launchd `com.9router.local` 端口 20128；本次尚未部署，未修改生产 `.next`、依赖或 SQLite。正式分支合入与 push 完成后，生产部署需另行执行。
+- **生产边界**：当前生产仍为 v0.5.123，launchd `com.9router.local` 端口 20128；本次尚未部署，未修改生产 `.next`、依赖或 SQLite。正式分支已合入并 push；生产部署需另行执行。
 
 ## 项目背景
 

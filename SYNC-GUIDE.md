@@ -453,7 +453,7 @@ cd ~/tujia_workspace/9router
 - **全量 Unit 同环境对照**：Node `v25.8.1` / Vitest `v4.1.12`，相同运行器与隔离 `DATA_DIR`。融合分支 4,849 tests：4,776 passed / 42 failed / 30 skipped / 1 TODO；纯上游 4,789 tests：4,715 passed / 43 failed / 30 skipped / 1 TODO。按完整失败用例名比较 `NEW REGRESSIONS=0`、`FIXED=1`；Fork 新增 60 个测试、9 个测试文件均未产生失败。全量套件仍有上游已有失败，不能表述为零失败。
 - **静态检查**：Fork 修改涉及的 70 个 JS 文件执行 ESLint，并与纯上游同版本对照；按文件/规则统计没有新增 lint 类别或数量（融合分支 18 项、上游 20 项），修复上游 Combo 页缺失的 `Link` 导入及过时选择状态 effect。`bash -n 9r-deploy.sh`、`git diff --check` 均 PASS。
 - **构建与页面**：按 launchd PATH 使用 Node `v22.22.3` / npm `10.9.8`，Next.js `16.5.2` 的 `npm run build` exit 0，root / CLI / standalone 版本均 `0.6.3`，BUILD_ID `Zj5P9NLtEtmApGXuN1Z72`。移动端 smoke：320/360/390/430/768/1280px × 5 个核心页面共 30/30 PASS；菜单开关、底部导航跳转、全宽请求 Drawer、Modal 可见性 PASS。该检查为隔离浏览器视口测试，不等同于真机 Android/iOS 验收；本轮 ADB 未连接设备，未声称已复测真机软键盘。
-- **发布边界**：本次只完成源码融合和隔离验收；未执行生产部署、未重启 `com.9router.local`、未覆盖生产 `.next` / `node_modules`、未读写生产 DB。隔离融合提交已生成；下一步将 fast-forward 合入正式分支并 push；生产部署须另行授权。
+- **发布边界**：本次只完成源码融合和隔离验收；未执行生产部署、未重启 `com.9router.local`、未覆盖生产 `.next` / `node_modules`、未读写生产 DB。正式分支 `feat/combo-health-fallback` 已 fast-forward 至 `e73ac017` 并 push 到 `origin`；生产部署须另行授权。
 
 ### 4.2 高频冲突文件预判
 
