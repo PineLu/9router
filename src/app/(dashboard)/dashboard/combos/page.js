@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -18,6 +19,7 @@ import {
 // ComboCard shows the runtime-effective value; normalize defensively for props.
 const normalizeComboStrategyValue = (v) => normalizeComboStrategy(v, "fallback");
 import { resolveProviderId, AI_PROVIDERS } from "@/shared/constants/providers";
+import { translate } from "@/i18n/runtime";
 
 // Validate combo name: only a-z, A-Z, 0-9, -, _
 const VALID_NAME_REGEX = /^[a-zA-Z0-9_.\-]+$/;
@@ -69,7 +71,7 @@ function getPolicyBadgeLabel(strategy = {}) {
   if (policy === "custom") {
     const raw = strategy.confidenceThreshold;
     const pct = Math.round((raw || 0.8) * (raw && raw <= 1 ? 100 : 1));
-    return `Custom (≥${pct || 80}%)`;
+    return `${translate("Custom")} (≥${pct || 80}%)`;
   }
   return "Smart (≥80%)";
 }
@@ -104,14 +106,8 @@ export default function CombosPage() {
     return () => clearInterval(t);
   }, [cooling.length]);
 
-  // Drop stale selection when the combo list changes (delete / refresh).
-  useEffect(() => {
-    const alive = new Set(combos.map((c) => c.id));
-    setSelectedIds((prev) => prev.filter((id) => alive.has(id)));
-  }, [combos]);
-
   const selectedCombos = combos.filter((c) => selectedIds.includes(c.id));
-  const someSelected = selectedIds.length > 0;
+  const someSelected = selectedCombos.length > 0;
 
   // Case-insensitive search over the combo name and its model ids, so both
   // "deepseek" and "deepseek-v4.1-flash" find the right rows.
@@ -260,7 +256,7 @@ export default function CombosPage() {
         setShowCreateModal(false);
       } else {
         const err = await res.json();
-        alert(err.error || "Failed to create combo");
+        alert(err.error || translate("Failed to create combo"));
       }
     } catch (error) {
       console.log("Error creating combo:", error);
@@ -279,7 +275,7 @@ export default function CombosPage() {
         setEditingCombo(null);
       } else {
         const err = await res.json();
-        alert(err.error || "Failed to update combo");
+        alert(err.error || translate("Failed to update combo"));
       }
     } catch (error) {
       console.log("Error updating combo:", error);
@@ -305,7 +301,7 @@ export default function CombosPage() {
     const combo = combos.find((c) => c.id === id);
     setConfirmState({
       title: "Delete Combo",
-      message: combo ? `Delete combo "${combo.name}"?` : "Delete this combo?",
+      message: combo ? `${translate("Delete combo")} "${combo.name}"?` : translate("Delete this combo?"),
       onConfirm: async () => {
         setConfirmState((prev) => prev ? { ...prev, loading: true } : null);
         try {
@@ -331,7 +327,7 @@ export default function CombosPage() {
     const count = selectedCombos.length;
     setConfirmState({
       title: "Delete Selected Combos",
-      message: `Delete ${count} selected combo${count === 1 ? "" : "s"}? This cannot be undone.`,
+      message: `${translate("Delete")} ${count} ${translate(count === 1 ? "selected combo" : "selected combos")}? ${translate("This cannot be undone.")}`,
       confirmText: "Delete",
       variant: "danger",
       onConfirm: async () => {
@@ -348,10 +344,10 @@ export default function CombosPage() {
           setCombos((prev) => prev.filter((c) => !ids.includes(c.id)));
           clearSelection();
           setConfirmState(null);
-          if (failed > 0) alert(`Deleted with ${failed} failure${failed === 1 ? "" : "s"}.`);
+          if (failed > 0) alert(`${translate("Deleted with")} ${failed} ${translate(failed === 1 ? "failure" : "failures")}.`);
         } catch (error) {
           console.log("Error bulk deleting combos:", error);
-          alert("Failed to delete selected combos");
+          alert(translate("Failed to delete selected combos"));
           setConfirmState((prev) => prev ? { ...prev, loading: false } : null);
         } finally {
           setBulkBusy(false);
@@ -414,7 +410,7 @@ export default function CombosPage() {
       await persistComboStrategies(updated);
     } catch (error) {
       console.log("Error bulk updating combo strategy:", error);
-      alert("Failed to update strategy for selected combos");
+      alert(translate("Failed to update strategy for selected combos"));
     } finally {
       setBulkBusy(false);
     }
@@ -432,23 +428,31 @@ export default function CombosPage() {
   return (
     <div className="flex min-w-0 flex-col gap-6 px-1 sm:px-0">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-sm text-text-muted mt-1">
-            Group models under one name, then pick a strategy per combo:
+          <p className="text-sm text-text-muted">
+            Group models under one name, then pick a strategy per combo.
           </p>
-          <ul className="text-sm text-text-muted mt-2 flex flex-col gap-1">
-            <li><span className="font-medium text-text-main">Fallback</span> — tries models in order (next on failure)</li>
-            <li><span className="font-medium text-text-main">Round Robin</span> — rotates models across requests to spread load</li>
-            <li><span className="font-medium text-text-main">Smart Router</span> — queries a System One decision model to pick the optimal model before generation; supports Smart Switch (adaptive hysteresis), Strict Lock (1 task = 1 session, +0ms latency), and Per-Turn modes to maximize prompt-cache retention</li>
-            <li><span className="font-medium text-text-main">Fusion</span> — queries all models in parallel, then a judge synthesizes one answer. Best quality, but costs the most: every request bills all panel models + the judge (N+1 calls)</li>
-          </ul>
+          <details className="relative mt-2">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full px-2 py-1 text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text-main marker:content-none">
+              <span className="material-symbols-outlined text-[14px]">info</span>
+              Strategy guide
+            </summary>
+            <div className="absolute left-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-[14px] border border-border bg-surface p-3 text-xs leading-relaxed shadow-[var(--lg-shadow)]">
+              <dl className="flex flex-col gap-2 text-text-muted">
+                <div><dt className="font-semibold text-text-main">Fallback</dt><dd>Tries models in order; next on failure.</dd></div>
+                <div><dt className="font-semibold text-text-main">Round Robin</dt><dd>Rotates models across requests.</dd></div>
+                <div><dt className="font-semibold text-text-main">Smart Router</dt><dd>Picks the best model first; Smart Switch, Strict Lock and Per-Turn preserve cache.</dd></div>
+                <div><dt className="font-semibold text-text-main">Fusion</dt><dd>All models in parallel plus a judge; best quality, highest cost.</dd></div>
+              </dl>
+            </div>
+          </details>
           <p className="hidden text-xs text-text-muted mt-3 max-w-2xl">
             <span className="font-medium text-text-main">Cursor / Claude Default</span> create combos named exactly like those clients&apos; model IDs (e.g. <code className="font-mono">composer-2.5</code>, <code className="font-mono">opus</code>), seeded with the matching <code className="font-mono">cu/…</code> or <code className="font-mono">cc/…</code> route so traffic can hit 9router without the prefix.
             {" "}Note: Cursor IDE itself often blocks built-in Composer / Grok from Override OpenAI Base URL (&quot;model does not support custom API&quot;); add them via Cursor&apos;s <span className="font-medium text-text-main">Add Custom Model</span> using the combo name, or pick a model Cursor allows through the custom endpoint.
           </p>
         </div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-stretch">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           <div className="relative w-full sm:w-64">
             <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-text-muted">
               search
@@ -459,7 +463,7 @@ export default function CombosPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search combos…"
               aria-label="Search combos"
-              className="w-full rounded-[10px] border border-transparent bg-surface-2 py-2 pl-10 pr-9 text-sm text-text-main transition-all duration-150 ease-out placeholder-text-muted/70 focus:border-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+              className="h-9 w-full rounded-full pl-9 pr-9 text-sm text-text-main lg-inset transition-all duration-150 ease-out placeholder:text-text-muted/70 focus:border-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
             />
             {searchQuery && (
               <button
@@ -472,7 +476,7 @@ export default function CombosPage() {
               </button>
             )}
           </div>
-          <Button icon="add" onClick={() => setShowCreateModal(true)} className="w-full sm:w-auto whitespace-nowrap">
+          <Button icon="add" onClick={() => setShowCreateModal(true)} className="w-full sm:w-64 whitespace-nowrap">
             Create Combo
           </Button>
           <div className="hidden">
@@ -552,16 +556,18 @@ export default function CombosPage() {
                 className="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary"
               />
               <span>
-                {someSelected
-                  ? `${selectedIds.length} selected`
-                  : `Select all (${filteredCombos.length})`}
+                {someSelected ? (
+                  <>{selectedCombos.length} {translate("selected")}</>
+                ) : (
+                  <>{translate("Select all")} ({filteredCombos.length})</>
+                )}
               </span>
             </label>
 
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {normalizedQuery && (
                 <span className="text-xs text-text-muted">
-                  {filteredCombos.length} of {combos.length} shown
+                  {translate("Showing")} {filteredCombos.length}/{combos.length}
                 </span>
               )}
               {someSelected && (
@@ -588,7 +594,7 @@ export default function CombosPage() {
                     onClick={handleBulkDelete}
                     className="whitespace-nowrap"
                   >
-                    Delete ({selectedIds.length})
+                    {translate("Delete")} ({selectedCombos.length})
                   </Button>
                   <Button
                     size="sm"
@@ -610,8 +616,8 @@ export default function CombosPage() {
                 return (
                   <Card>
                     <div className="text-center py-10">
-                      <p className="text-text-main font-medium mb-1">No combos match “{searchQuery.trim()}”</p>
-                      <p className="text-sm text-text-muted mb-4">Try a shorter query, or clear the search to see all {combos.length} combos.</p>
+                      <p className="text-text-main font-medium mb-1">{translate("No combos match")} “{searchQuery.trim()}”</p>
+                      <p className="text-sm text-text-muted mb-4">{translate("Try a shorter query, or clear the search to see all")} {combos.length} {translate("combos.")}</p>
                       <Button variant="secondary" onClick={() => setSearchQuery("")}>
                         Clear search
                       </Button>
@@ -750,7 +756,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
               onChange={onToggleSelect}
               onClick={(e) => e.stopPropagation()}
               className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-              aria-label={`Select ${combo.name}`}
+              aria-label={`${translate("Select")} ${combo.name}`}
             />
           </label>
           <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
@@ -774,7 +780,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                 ))
               )}
               {combo.models.length > 3 && (
-                <span className="text-[10px] text-text-muted">+{combo.models.length - 3} more</span>
+                <span className="text-[10px] text-text-muted">+{combo.models.length - 3} {translate("more")}</span>
               )}
             </div>
             {comboCaps && (
@@ -794,7 +800,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                   title="Pick the model that fuses panel answers"
                 >
                   <span className="material-symbols-outlined text-[13px]">gavel</span>
-                  <span className="truncate">{judge || `Auto — ${combo.models[0] || "first model"}`}</span>
+                  <span className="truncate">{judge || `${translate("Auto")} — ${combo.models[0] || translate("first model")}`}</span>
                 </button>
                 {judge && (
                   <button
@@ -820,7 +826,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                     title="Pick the System One model that decides model routing"
                   >
                     <span className="material-symbols-outlined text-[13px]">psychology</span>
-                    <span className="truncate">{routerModel || "Auto — oc/jev-1.13-free"}</span>
+                    <span className="truncate">{routerModel || `${translate("Auto")} — oc/jev-1.13-free`}</span>
                   </button>
                   {routerStatus.ready ? (
                     <Badge variant="success" size="sm" dot>{routerStatus.label}</Badge>
@@ -1010,7 +1016,7 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
           <Toggle
             checked={enabled}
             onChange={(v) => patch({ enabled: v })}
-            aria-label={`Enable ${cap.label} adapter`}
+            aria-label={`${translate("Enable")} ${cap.label} ${translate("adapter")}`}
           />
           <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
             <span className="material-symbols-outlined text-primary text-[18px]">{cap.icon}</span>
@@ -1040,7 +1046,7 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
             size="sm"
             onClick={() => setShowModelSelect(true)}
             disabled={!enabled}
-            title={`Add ${cap.label} model`}
+            title={`${translate("Add")} ${cap.label} ${translate("model")}`}
           >
             Add Model
           </Button>
@@ -1050,7 +1056,7 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
       {/* Model pool list/table */}
       {models.length === 0 ? (
         <div className="mt-3 py-2 text-center text-xs text-text-muted italic">
-          No models in pool (will fallback to {DEFAULT_FALLBACK_MODEL})
+          {translate("No models in pool (will fallback to")} {DEFAULT_FALLBACK_MODEL})
         </div>
       ) : (
         <div className="mt-3 min-w-0 overflow-hidden rounded-lg border border-border/50">
@@ -1104,7 +1110,7 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
                       <span className="truncate">{model}</span>
                       <CapacityBadges caps={getCaps?.(model)} />
                       {model === DEFAULT_FALLBACK_MODEL && (
-                        <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
                           free default
                         </span>
                       )}

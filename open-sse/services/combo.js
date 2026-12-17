@@ -3,6 +3,7 @@
  */
 
 import { checkFallbackError, formatRetryAfter, parseUpstreamRetryMs, isRequestScopedSafetyError } from "./accountFallback.js";
+import { classifyClaudeError } from "../utils/claudeCloaking.js";
 import { unavailableResponse } from "../utils/error.js";
 import { getCapabilitiesForModel } from "../providers/capabilities.js";
 import { parseModel } from "./model.js";
@@ -681,18 +682,24 @@ export async function handleComboChat({
       const providerId = typeof modelStr === "string" && modelStr.includes("/") ? modelStr.split("/", 1)[0] : null;
       const requestScopedSafety = isRequestScopedSafetyError(result.status, errorText, providerId);
       const { provider } = parseModel(modelStr);
+      const claudeError = provider === "claude"
+        ? classifyClaudeError(result.status, errorText, result.headers)
+        : null;
       const { shouldFallback, cooldownMs, requestScoped } = requestScopedSafety
         ? { shouldFallback: true, cooldownMs: 0, requestScoped: true }
-        : checkFallbackError(result.status, errorText, 0, provider, retryAfter);
+        : claudeError
+          ? {
+              shouldFallback: !claudeError.requestScoped,
+              cooldownMs: claudeError.cooldownMs || 0,
+              requestScoped: claudeError.requestScoped === true,
+            }
+          : checkFallbackError(result.status, errorText, 0, provider, retryAfter);
 
-      // Combo-level failure memory: known-bad models are skipped on later requests.
-      // Request-scoped safety refusals are intentionally not persisted as cooling.
+      // Preserve combo-level health memory without cooling request-scoped refusals.
       const comboCooldownMs = recordComboFailure(comboName, modelStr, result.status, errorText, retryAfter);
       if (comboCooldownMs > 0) {
         const extra = { status: result.status };
         if (result.status === 429) {
-          // Debug aid: show what the retry-window parser saw, so a missed
-          // "Try again in Nm" (→ fallback 2min instead of Nm) is visible.
           extra.retryAfter = retryAfter || null;
           extra.errPreview = String(errorText || "").slice(0, 120);
         }

@@ -443,6 +443,18 @@ cd ~/tujia_workspace/9router
 - **数据库对账**：journal_mode=delete、synchronous=2(FULL)、mmap_size=0、quick_check=ok、integrity_check=ok，appVersion=0.5.123、backupSchemaVersion=3，两张明细表的 comboName/requestedModel 字段均存在，无 WAL/SHM；11/11 表计数完全一致：`_meta=4, apiKeys=3, combos=3, kv=35, providerConnections=14, providerNodes=3, proxyPools=1, requestDetails=1000, settings=1, usageDaily=48, usageHistory=20094`。
 - **结论**：v0.5.123 已正式上线，生产验收通过。复用已通过隔离 smoke 的构建，未在生产环境重新跑全量单测、未调用付费模型或执行所有 Provider 的端到端测试；未清理回滚备份及验收 worktree。
 
+
+### 4.1.19 2026-12-17 v0.6.3 上游同步与隔离验收
+
+- **同步基线**：Fork `000826f49261fc6d6732381f754f0a1bdb1f50ec`，上游 `44e0aa4ffabc1ea8665b12a5de2a5bfb127a9cfd`（v0.6.3）；上游相对 Fork 增加 120 commits。使用独立 worktree `9router-sync-upstream-1217-v063`，21 个文本冲突已全部解决，无未合并路径。
+- **冲突策略**：Dashboard 采用上游 v0.6.3 的页面结构、视觉系统与性能优化，不再保留第二套自定义页面；只补充移动端 visual viewport / 软键盘适配、触控尺寸和必要的 Fork 数据/业务能力接线。保留 Combo 失败记忆、request-scoped safety fallback、`comboName` / `requestedModel` 归因、请求明细读权限与 SQLite 写入重试、TLS fail-closed、Netlify Relay 安全策略、Tailscale 路径解析及 macOS launchd 部署脚本。
+- **关键数据保护**：`src/lib/db/schema.js` 仍为 `journal_mode=DELETE`、`synchronous=FULL`、`mmap_size=0`；新增列及历史兼容迁移保留。未访问、复制或修改生产 SQLite 数据库。
+- **定向回归**：18 个核心测试文件，159 passed / 3 skipped，17 个文件通过、1 个文件按既有 skip 条件跳过；覆盖 Combo、请求级安全拒绝、API Key、请求明细重试、TLS、Netlify Relay、Tailscale、版本检查及 Dashboard 鉴权。
+- **全量 Unit 同环境对照**：Node `v25.8.1` / Vitest `v4.1.12`，相同运行器与隔离 `DATA_DIR`。融合分支 4,849 tests：4,776 passed / 42 failed / 30 skipped / 1 TODO；纯上游 4,789 tests：4,715 passed / 43 failed / 30 skipped / 1 TODO。按完整失败用例名比较 `NEW REGRESSIONS=0`、`FIXED=1`；Fork 新增 60 个测试、9 个测试文件均未产生失败。全量套件仍有上游已有失败，不能表述为零失败。
+- **静态检查**：Fork 修改涉及的 70 个 JS 文件执行 ESLint，并与纯上游同版本对照；按文件/规则统计没有新增 lint 类别或数量（融合分支 18 项、上游 20 项），修复上游 Combo 页缺失的 `Link` 导入及过时选择状态 effect。`bash -n 9r-deploy.sh`、`git diff --check` 均 PASS。
+- **构建与页面**：按 launchd PATH 使用 Node `v22.22.3` / npm `10.9.8`，Next.js `16.5.2` 的 `npm run build` exit 0，root / CLI / standalone 版本均 `0.6.3`，BUILD_ID `Zj5P9NLtEtmApGXuN1Z72`。移动端 smoke：320/360/390/430/768/1280px × 5 个核心页面共 30/30 PASS；菜单开关、底部导航跳转、全宽请求 Drawer、Modal 可见性 PASS。该检查为隔离浏览器视口测试，不等同于真机 Android/iOS 验收；本轮 ADB 未连接设备，未声称已复测真机软键盘。
+- **发布边界**：本次只完成源码融合和隔离验收；未执行生产部署、未重启 `com.9router.local`、未覆盖生产 `.next` / `node_modules`、未读写生产 DB。正式分支仍需按本指南合入并 push；生产部署须另行授权。
+
 ### 4.2 高频冲突文件预判
 
 以下文件是本 fork 改动最集中的地方，上游若动同区域必然冲突：
